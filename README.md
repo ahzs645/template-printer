@@ -2,6 +2,10 @@
 
 Full-stack tool for managing ID card SVG templates, editing fields, and exporting preview PDFs.
 
+The [laminated-card form](docs/laminated-cards.md) adds a 3D/exploded pouch
+preview with separate insert and film artwork. Its small source entry can be
+used by a host application through a pinned git submodule.
+
 ## Development
 
 1. Install dependencies

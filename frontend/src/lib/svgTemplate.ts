@@ -4,6 +4,7 @@ import opentype from 'opentype.js'
 import { generateBarcodeSvg, isBarcodeFontFamily } from './barcode'
 import { detectTrimCandidates, isWorthSuggesting, readDeclaredCardArea } from './cardTrim'
 import { findTemplatePunch, removeNonPrintingLayers } from './layerRoles'
+import { readLaminateMetadata } from './laminate'
 import { isImageFieldName } from './standardFields'
 import { parseBarcodeLayerId } from './standardFields'
 import type {
@@ -729,6 +730,7 @@ export async function parseTemplateString(rawSvg: string, fileName = 'template.s
   const placeholders = extractPlaceholders(doc,canvasBox)
   const legacy = [...placeholders,...(placeholders.length > 0 ? [] : extractTextFields(doc,canvasBox)),...extractImagePlaceholders(doc,canvasBox)]
   const autoFields = normalizeCardFields(doc,{width,height,unit,viewBox},legacy)
+  const laminate = readLaminateMetadata(svgNode)
   const normalizedSvg = new XMLSerializer().serializeToString(svgNode)
   const objectUrl = URL.createObjectURL(new Blob([normalizedSvg],{type:'image/svg+xml'}))
   // A template that already says which rectangle is the card (and where it is
@@ -736,7 +738,7 @@ export async function parseTemplateString(rawSvg: string, fileName = 'template.s
   // is opened rather than only in the session the card area was set.
   const cardArea = readDeclaredCardArea(svgNode, canvasBox, {width, height, unit})
   const punch = findTemplatePunch(doc) ?? undefined
-  return {metadata:{name:fileName,width,height,unit,rawSvg:normalizedSvg,objectUrl,viewBox,fonts,warnings:warnings.length?warnings:undefined,trimCandidates:trimCandidates.length&&!cardArea?trimCandidates:undefined,...(cardArea?{cardArea}:{}),...(punch?{punch}:{})},autoFields}
+  return {metadata:{name:fileName,width,height,unit,rawSvg:normalizedSvg,objectUrl,viewBox,fonts,warnings:warnings.length?warnings:undefined,trimCandidates:trimCandidates.length&&!cardArea?trimCandidates:undefined,...(cardArea?{cardArea}:{}),...(punch?{punch}:{}),...(laminate?{laminate}:{})},autoFields}
 }
 
 /**
@@ -898,6 +900,8 @@ export type RenderOptions = {
 export function renderSvgWithData(template: TemplateMeta, fields: FieldDefinition[], cardData: CardData, options: RenderOptions = {}): string {
   const doc = new DOMParser().parseFromString(template.rawSvg, 'image/svg+xml')
   const svgRoot = doc.documentElement, production = options.mode === 'production'
+  // Presentation metadata belongs to saved sources, never a rendered print face.
+  svgRoot.querySelector('metadata[id="template-printer-laminate"]')?.remove()
   removeNonPrintingLayers(svgRoot, {keepGuides: !production && options.guides !== false})
   if (production) validateProductionCard(fields,cardData)
   bakeCssTextStyles(doc)

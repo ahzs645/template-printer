@@ -27,6 +27,7 @@ import type { PackageBytes } from './packageUrl'
 import { CUSTOM_STATIC_VALUE, normalizeStandardFieldName } from './standardFields'
 import { parseTemplateString, renderSvgWithData } from './svgTemplate'
 import { readTemplatePackage, type LoadedPackageSide } from './templatePackage'
+import type { LaminateConfig } from './laminate'
 import type { CardData, FieldDefinition, PrintLayout, TemplateMeta } from './types'
 
 export type CardFace = 'front' | 'back'
@@ -60,6 +61,7 @@ export type CardVariantArtwork = {
 }
 
 export type CardPackage = {
+  laminate?: LaminateConfig
   name: string
   front: CardSideArtwork
   back?: CardSideArtwork
@@ -284,6 +286,7 @@ export async function openCardPackage(bytes: PackageBytes): Promise<CardPackage>
     }
   }
   const card = {
+    ...(loaded.laminate ? { laminate: loaded.laminate } : {}),
     name: loaded.manifest.name,
     front,
     ...(back ? { back } : {}),
