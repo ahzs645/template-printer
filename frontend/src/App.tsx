@@ -73,6 +73,8 @@ import { CardBlankDialog } from './components/CardBlankDialog'
 import { BarcodeScanDialog } from './components/BarcodeScanDialog'
 import { TestCardsDialog } from './components/TestCardsDialog'
 import { LanyardDialog } from './components/LanyardDialog'
+import { LaminatedCardDialog } from './components/LaminatedCardDialog'
+import { writeLaminateMetadata } from './lib/laminate'
 import { CardAreaDialog } from './components/CardAreaDialog'
 import { type AppliedCardArea } from './lib/cardTrim'
 import { inferCardGeometry } from './lib/cardGeometry'
@@ -260,6 +262,7 @@ function App({
   const [scanDialogOpen, setScanDialogOpen] = useState(false)
   const [testCardsOpen, setTestCardsOpen] = useState(false)
   const [lanyardOpen, setLanyardOpen] = useState(false)
+  const [laminateOpen, setLaminateOpen] = useState(false)
   const [cardAreaOpen, setCardAreaOpen] = useState(false)
   // Non-destructive card guides drawn over the preview.
   const [showMagStripeGuide, setShowMagStripeGuide] = useState(false)
@@ -1016,6 +1019,23 @@ function App({
   /** The artwork's full physical size, bleed included. */
   const artworkSizeMm = cardGeometry.artwork
 
+  /** The pouch encloses the trimmed insert, not its printing bleed. */
+  const laminatedSides = useMemo(() => {
+    const crop = (svg: string | null | undefined) => {
+      if (!svg) return null
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
+      const root = doc.documentElement
+      const box = root.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
+        ?? [0, 0, cardGeometry.artwork.width * 96 / 25.4, cardGeometry.artwork.height * 96 / 25.4]
+      const sx = box[2] / cardGeometry.artwork.width, sy = box[3] / cardGeometry.artwork.height
+      root.setAttribute('viewBox', `${box[0] + cardGeometry.origin.x * sx} ${box[1] + cardGeometry.origin.y * sy} ${cardGeometry.card.width * sx} ${cardGeometry.card.height * sy}`)
+      root.setAttribute('width', `${cardGeometry.card.width}mm`)
+      root.setAttribute('height', `${cardGeometry.card.height}mm`)
+      return new XMLSerializer().serializeToString(root)
+    }
+    return { front: crop(lanyardSides.front), back: crop(lanyardSides.back) }
+  }, [lanyardSides, cardGeometry])
+
   /**
    * Bring the other side of the linked card design into the editor.
    */
@@ -1317,6 +1337,7 @@ function App({
     }
 
     const { blob, manifest } = await createTemplatePackage({
+      laminate: template.laminate,
       name: linkedDesign?.name ?? template.name,
       front,
       back: packagedBack,
@@ -2849,6 +2870,10 @@ function App({
                           <Badge2 size={14} aria-hidden="true" />
                           Hang on a lanyard
                         </button>
+                        <button type="button" className="lanyard-launch" onClick={() => setLaminateOpen(true)}>
+                          <CreditCard size={14} aria-hidden="true" />
+                          Laminated card
+                        </button>
                       </div>
 
                       {linkedDesign && otherSidePreview && (
@@ -3376,6 +3401,22 @@ function App({
         onPunchChange={setPunchGuide}
         onPunchShapeChange={setPunchShapeGuide}
         cardKey={linkedDesignId ?? selectedTemplateId}
+      />
+
+      {/* Test Cards Dialog */}
+      <LaminatedCardDialog
+        open={laminateOpen}
+        onOpenChange={setLaminateOpen}
+        frontSvg={laminatedSides.front}
+        backSvg={laminatedSides.back}
+        widthMm={cardSizeMm.width}
+        heightMm={cardSizeMm.height}
+        initialLaminate={template?.laminate}
+        onApply={laminate => {
+          if (!template) return
+          setTemplate({ ...template, laminate, rawSvg: writeLaminateMetadata(template.rawSvg, laminate) })
+          setStatusMessage('Laminate settings applied. Download a package to preserve the form and its separate film artwork.')
+        }}
       />
 
       {/* Test Cards Dialog */}

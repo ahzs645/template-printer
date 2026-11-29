@@ -76,6 +76,14 @@ export function Printer({ packageBytes }) {
 
 ## Parts
 
+For a physical laminated-card preview without React, use the minimal
+`frontend/src/embed/laminated` entry. It exposes
+`mountLaminatedCardPreview(container, options)`, physical geometry helpers and
+independent film SVG export. It depends on Three.js and DOMPurify only; no
+Tailwind, Fabric or storage is loaded. See [Laminated cards](laminated-cards.md)
+for the API, portable package format and the distinction between insert ink
+and film artwork.
+
 A host that only fills and prints a card (a brand's staff card, say) does not
 need the whole app in its page. `embed/parts` exports the pieces, headless,
 so the host builds the screen in its own interface:
