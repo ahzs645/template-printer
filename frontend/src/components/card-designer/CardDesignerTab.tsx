@@ -10,6 +10,7 @@ import { createTemplatePackage, packageFileName, readTemplatePackage } from '../
 import type { FontData } from '../../lib/api'
 import type { CardData } from '../../lib/types'
 import { InlineSvg } from '../InlineSvg'
+import { LaminatedCardDialog } from '../LaminatedCardDialog'
 import { cardSpecimenUrl } from '../../lib/cardSpecimens'
 import { usePrinterScope, useIsEventInScope } from '../../contexts/PrinterScope'
 // Styles: card-designer.css is part of the printer's scoped stylesheet (embed/template-printer.css).
@@ -26,6 +27,7 @@ export function CardDesignerTab({initialName='Untitled Design',initialFrontData,
   const [name,setName]=useState(initialName),[width,setWidth]=useState(initialCardWidth),[height,setHeight]=useState(initialCardHeight)
   const [side,setSide]=useState<'front'|'back'>('front'),[sessions,setSessions]=useState<{front:SceneSession;back:SceneSession}|null>(null)
   const [revision,setRevision]=useState(0),[error,setError]=useState<string|null>(null),[message,setMessage]=useState(''),[grid,setGrid]=useState(true),[zoom,setZoom]=useState(()=>initialZoom(initialCardWidth,scope.width)),[preview,setPreview]=useState(false),[previewSvg,setPreviewSvg]=useState('')
+  const [laminatePreview,setLaminatePreview]=useState<{front:string;back?:string}|null>(null)
   const frontElement=useRef<HTMLCanvasElement>(null),backElement=useRef<HTMLCanvasElement>(null)
   const initial=useRef({initialFrontData,initialBackData,initialCardWidth,initialCardHeight})
   const disposal=useRef<Promise<unknown>>(Promise.resolve())
@@ -96,7 +98,7 @@ export function CardDesignerTab({initialName='Untitled Design',initialFrontData,
     if(!sessions)return
     const makeSide=async(current:SceneSession,label:string)=>{const parsed=await parseTemplateString(fabricCanvasToSvg(current.canvas,width,height),name+' '+label);URL.revokeObjectURL(parsed.metadata.objectUrl);return{template:parsed.metadata,fields:parsed.autoFields,mappings:generateAutoMappings(parsed.autoFields)}}
     const front=await makeSide(sessions.front,'front'),back=sessions.back.canvas.getObjects().length?await makeSide(sessions.back,'back'):undefined
-    const result=await createTemplatePackage({name,front,back,availableFonts:await getFonts?.()??[],editor:{version:1,widthMm:width,heightMm:height,front:sessions.front.snapshot(false),back:sessions.back.snapshot(false)}})
+    const result=await createTemplatePackage({name,front,back,laminate:sessions.front.laminate,availableFonts:await getFonts?.()??[],editor:{version:1,widthMm:width,heightMm:height,front:sessions.front.snapshot(false),back:sessions.back.snapshot(false)}})
     const url=URL.createObjectURL(result.blob),link=document.createElement('a');link.href=url;link.download=packageFileName(name);link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
     onExportPackage?.(new Uint8Array(await result.blob.arrayBuffer()),packageFileName(name))
     setMessage('Editable package saved with SVG fallbacks. Reference images were excluded.')
@@ -109,6 +111,7 @@ export function CardDesignerTab({initialName='Untitled Design',initialFrontData,
       const size = await importPackageSide(sessions.front, loaded.front)
       if (loaded.back) await importPackageSide(sessions.back, loaded.back)
       else await sessions.back.load(null)
+      sessions.front.setLaminate(loaded.laminate)
       setName(loaded.manifest.name); setWidth(size.widthMm); setHeight(size.heightMm); setSide('front')
       setMessage('SVG package converted to editable vector objects. Declared fields are preserved. Compare complex masks and typography against the original before printing.')
       return
@@ -116,6 +119,7 @@ export function CardDesignerTab({initialName='Untitled Design',initialFrontData,
     for(const font of loaded.fonts)await onLoadFont?.(font.name,font.file)
     setName(loaded.manifest.name);setWidth(loaded.editor.widthMm);setHeight(loaded.editor.heightMm)
     await sessions.front.load(loaded.editor.front);await sessions.back.load(loaded.editor.back)
+    if(loaded.laminate)sessions.front.setLaminate(loaded.laminate)
     setSide('front');setMessage('Editable package restored, including fields, layers, photo settings and transforms.')
   }
   const save=()=>{if(sessions)onSave({name,frontCanvasData:sessions.front.snapshot(),backCanvasData:sessions.back.snapshot(),cardWidth:width,cardHeight:height})}
@@ -196,8 +200,10 @@ export function CardDesignerTab({initialName='Untitled Design',initialFrontData,
         <div className="scene-align-tools"><span>Align:</span>{(['left','center','right','top','middle','bottom','distribute-x','distribute-y'] as const).map(mode=><button key={mode} type="button" disabled={!selected.length||session?.busy} onClick={()=>session?.align(mode)}>{mode.replace('distribute-','Space ')}</button>)}</div>
         <div className="scene-dimensions"><NumberControl label="Card width (mm)" value={width} min={10} max={400} onChange={setWidth}/><NumberControl label="Card height (mm)" value={height} min={10} max={400} onChange={setHeight}/><button type="button" onClick={()=>{setWidth(height);setHeight(width)}}>Swap orientation</button></div>
         <div className="scene-package-tools"><button type="button" disabled={!sessions||session?.busy} onClick={()=>run(downloadPackage)}>Download editable package</button><label className="scene-file-button">Open editable package<input aria-label="Open editable package" type="file" accept=".zip" disabled={!sessions||session?.busy} onChange={event=>{const file=event.target.files?.[0];if(file)run(()=>openPackage(file));event.target.value=''}}/></label></div>
+        <div className="scene-package-tools"><button type="button" disabled={!sessions||session?.busy} onClick={()=>{if(sessions)setLaminatePreview({front:fabricCanvasToSvg(sessions.front.canvas,width,height),back:sessions.back.canvas.getObjects().length?fabricCanvasToSvg(sessions.back.canvas,width,height):undefined})}}>Laminated card</button></div>
       </main>
       <aside className="scene-properties"><h2>Properties</h2>{selected.length>1?<p className="scene-muted">{selected.length} layers selected. Group, duplicate, align or distribute them using the toolbar.</p>:session&&<SceneInspector session={session} object={object} fontOptions={Array.from(new Set([...SYSTEM_FONTS,...fontOptions]))} missingFonts={missingFonts} onError={setError}/>}</aside>
     </div>
+    <LaminatedCardDialog open={Boolean(laminatePreview)} onOpenChange={open=>{if(!open)setLaminatePreview(null)}} frontSvg={laminatePreview?.front??null} backSvg={laminatePreview?.back} widthMm={width} heightMm={height} initialLaminate={sessions?.front.laminate} onApply={config=>{sessions?.front.setLaminate(config);setMessage('Laminate settings applied. Save Design or download an editable package to preserve them.')}}/>
   </div>
 }

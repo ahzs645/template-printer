@@ -3,10 +3,13 @@ import type { TrimCandidate } from './cardTrim'
 import type { TemplateSummary } from './templates'
 import type { TemplatePunch } from './layerRoles'
 import type { CardDesignVariant } from './designVariants'
+import type { LaminateConfig } from './laminate'
 
 export type FieldType = 'text' | 'image' | 'barcode' | 'date'
 
 export type TemplateMeta = {
+  /** Physical preview and independent film artwork; never insert ink. */
+  laminate?: LaminateConfig
   name: string
   width: number
   height: number

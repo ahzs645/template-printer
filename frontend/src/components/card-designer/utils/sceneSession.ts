@@ -2,6 +2,7 @@ import { ActiveSelection, Canvas, FabricImage, FabricObject, Group, Rect, Textbo
 import { isEmbeddedRaster, readEditorDocument, type ReferenceImage } from '../../../lib/editorDocument'
 import { sanitizeSvgMarkup } from '../../../lib/svgSanitizer'
 import type { BarcodeSymbology } from '../../../lib/barcode'
+import { sanitiseLaminate, type LaminateConfig, type LaminateInput } from '../../../lib/laminate'
 
 export type SceneNode = {
   elementType: string
@@ -46,6 +47,7 @@ export class SceneSession {
   readonly canvas: Canvas
   busy = false
   reference?: ReferenceImage
+  laminate?: LaminateConfig
   private history: string[] = []
   private index = -1
   private batchDepth = 0
@@ -76,7 +78,7 @@ export class SceneSession {
   get canRedo(): boolean { return !this.busy && this.index < this.history.length - 1 }
   snapshot(includeReference = true): string {
     this.canvas.getObjects().forEach(object => assignObjectIds(object))
-    return JSON.stringify({...this.canvas.toObject(SCENE_PROPERTIES), cardEditor: {version: 1, ...(includeReference && this.reference ? {reference: this.reference} : {})}})
+    return JSON.stringify({...this.canvas.toObject(SCENE_PROPERTIES), cardEditor: {version: 1, ...(includeReference && this.reference ? {reference: this.reference} : {}), ...(this.laminate ? {laminate: this.laminate} : {})}})
   }
   private commit(): void {
     clearTimeout(this.timer)
@@ -116,6 +118,7 @@ export class SceneSession {
       if (this.disposed) return
       this.canvas.overlayImage = undefined
       this.reference = undefined
+      this.laminate = metadata?.laminate
       if (metadata?.reference) await this.applyReference(metadata.reference)
       this.canvas.getObjects().forEach(object => { assignObjectIds(object); object.setCoords() })
       this.canvas.requestRenderAll()
@@ -128,6 +131,9 @@ export class SceneSession {
     const next = this.index - 1
     await this.load(this.history[next], false)
     this.index = next; this.publish()
+  }
+  setLaminate(value: LaminateInput | undefined): void {
+    this.transact(() => { this.laminate = value ? sanitiseLaminate(value, 1000, 1000) : undefined })
   }
   async redo(): Promise<void> {
     if (!this.canRedo) return
