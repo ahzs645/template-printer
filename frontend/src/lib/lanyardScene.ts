@@ -23,6 +23,7 @@
 
 import type * as THREE_NS from 'three'
 
+import { withoutAmbientReflection } from './ambientReflection'
 import { getPunchRect, type PunchPosition, type PunchShape } from './cardBlanks'
 import { buildHardware, resolveAttachment, type Hardware, type LanyardAttachment } from './lanyardHardware'
 
@@ -330,10 +331,10 @@ export async function createLanyardScene(
   // only by the lights above, and over it a clear coat that is all reflection
   // and no colour — black, so drawn additively it adds the studio's streaks and
   // nothing else, and the ink keeps its printed colour.
-  const inkMaterial = () => new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0 })
+  const inkMaterial = () => withoutAmbientReflection(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0 }))
   const frontMaterial = inkMaterial()
   const backMaterial = inkMaterial()
-  const glossMaterial = new THREE.MeshPhysicalMaterial({
+  const glossMaterial = withoutAmbientReflection(new THREE.MeshPhysicalMaterial({
     color: 0x000000,
     roughness: 0.03,
     metalness: 0,
@@ -345,15 +346,15 @@ export async function createLanyardScene(
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
-  })
-  const edgeMaterial = new THREE.MeshPhysicalMaterial({
+  }))
+  const edgeMaterial = withoutAmbientReflection(new THREE.MeshPhysicalMaterial({
     color: 0xf3f3ef,
     roughness: 0.4,
     clearcoat: 1,
     clearcoatRoughness: 0.2,
     envMap: environment,
     envMapIntensity: 0.25,
-  })
+  }))
 
   const cardGroup = new THREE.Group()
   scene.add(cardGroup)
@@ -752,7 +753,7 @@ export async function createLanyardScene(
     indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
   }
   ribbonGeometry.setIndex(indices)
-  const strapMaterial = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.92, metalness: 0 })
+  const strapMaterial = withoutAmbientReflection(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.92, metalness: 0 }))
   const ribbon = new THREE.Mesh(ribbonGeometry, strapMaterial)
   ribbon.frustumCulled = false
   scene.add(ribbon)

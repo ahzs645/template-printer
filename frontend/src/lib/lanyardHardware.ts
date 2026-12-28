@@ -19,6 +19,7 @@
  * - Bulldog clip: grips the top edge of a card with no punch.
  */
 
+import { withoutAmbientReflection } from './ambientReflection'
 import type * as THREE_NS from 'three'
 
 import type { PunchShape } from './cardBlanks'
@@ -76,8 +77,8 @@ export function buildHardware(
 ): Hardware {
   const group = new THREE.Group()
   const disposables: Array<{ dispose(): void }> = []
-  const steel = new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.95, roughness: 0.28, envMap, envMapIntensity: 1.1 })
-  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.9, roughness: 0.4, envMap })
+  const steel = withoutAmbientReflection(new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.95, roughness: 0.28, envMap, envMapIntensity: 1.1 }))
+  const darkSteel = withoutAmbientReflection(new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.9, roughness: 0.4, envMap }))
   disposables.push(steel, darkSteel)
 
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x * mm, y * mm, z * mm)
@@ -129,7 +130,7 @@ export function buildHardware(
       const thickness = 0.5
       const width = Math.min(11, hole.width - 1)
       const y = bearing(thickness)
-      const strapMaterial = new THREE.MeshStandardMaterial({
+      const strapMaterial = withoutAmbientReflection(new THREE.MeshStandardMaterial({
         color: 0xeaf4ff,
         transparent: true,
         opacity: 0.42,
@@ -138,7 +139,7 @@ export function buildHardware(
         side: THREE.DoubleSide,
         depthWrite: false,
         envMap,
-      })
+      }))
       disposables.push(strapMaterial)
       const top = 34
       // Two layers of vinyl, one each side of the card, joined through the slot.
