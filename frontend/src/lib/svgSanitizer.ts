@@ -52,7 +52,7 @@ export function isSanitizerAvailable(): boolean {
 const SANITIZE_OPTIONS = {
   USE_PROFILES: { svg: true, svgFilters: true },
   // Internal references only; see the hooks in getPurifier().
-  ADD_TAGS: ['use'],
+  ADD_TAGS: ['use', 'metadata'],
 }
 
 /**

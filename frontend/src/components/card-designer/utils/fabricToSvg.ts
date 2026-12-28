@@ -1,5 +1,6 @@
 import { Canvas, FabricObject, Group } from 'fabric'
 import { readEditorDocument } from '../../../lib/editorDocument'
+import { writeLaminateMetadata } from '../../../lib/laminate'
 import { normalizeSymbology } from '../../../lib/barcode'
 import { assignObjectIds, nodeData, SCENE_PROPERTIES } from './sceneSession'
 
@@ -68,12 +69,14 @@ export function extractFieldsFromCanvasSvg(svg: string): Array<{fieldId:string;f
 
 export async function generateSvgFromCanvasData(canvasJson:string,cardWidthMm:number,cardHeightMm:number):Promise<string>{
   const parsed=readEditorDocument(canvasJson)
+  const laminate=parsed.cardEditor?.laminate
   delete parsed.overlayImage;delete parsed.cardEditor
   const canvas=new Canvas(document.createElement('canvas'),{width:cardWidthMm*PX_PER_MM,height:cardHeightMm*PX_PER_MM})
   try{
     await document.fonts?.ready
     await canvas.loadFromJSON(parsed)
-    return fabricCanvasToSvg(canvas,cardWidthMm,cardHeightMm)
+    const svg=fabricCanvasToSvg(canvas,cardWidthMm,cardHeightMm)
+    return laminate?writeLaminateMetadata(svg,laminate):svg
   }finally{await canvas.dispose()}
 }
 export { SCENE_PROPERTIES }

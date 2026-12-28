@@ -21,6 +21,7 @@ import { portableEditorJson, readEditorDocument, type PackagedEditor } from './e
 import JSZip from 'jszip'
 
 import { sanitizeSvgMarkup } from './svgSanitizer'
+import { sanitiseLaminate, writeLaminateMetadata, type LaminateConfig, type LaminateInput } from './laminate'
 import type { FieldDefinition, TemplateMeta } from './types'
 import type { FieldMapping, FontData } from './api'
 
@@ -57,6 +58,8 @@ export type PackagedVariant = {
 }
 
 export type TemplatePackageManifest = {
+  /** Presentation settings and independently printed film artwork. */
+  laminate?: PackagedLaminate
   editor?: PackagedEditor
   format: typeof PACKAGE_FORMAT
   version: number
@@ -90,6 +93,7 @@ export type PackageVariantInput = {
 }
 
 export type CreatePackageInput = {
+  laminate?: LaminateInput
   editor?: PackagedEditor
   name: string
   front: PackageSideInput
@@ -103,6 +107,11 @@ export type CreatePackageInput = {
   /** Every font held in storage; only the ones the artwork uses are packaged. */
   availableFonts: FontData[]
   sampleData?: Record<string, string>
+}
+
+export type PackagedLaminate = Omit<LaminateConfig, 'frontArtworkSvg' | 'backArtworkSvg'> & {
+  frontArtworkFile?: string
+  backArtworkFile?: string
 }
 
 function sanitiseFileName(value: string): string {
@@ -167,7 +176,23 @@ export async function createTemplatePackage(input: CreatePackageInput): Promise<
 }> {
   const zip = new JSZip()
 
-  zip.file('front.svg', input.front.template.rawSvg)
+  const laminateInput = input.laminate ?? input.front.template.laminate ?? (input.editor ? readEditorDocument(input.editor.front).cardEditor?.laminate : undefined)
+  let laminate: PackagedLaminate | undefined
+  if (laminateInput) {
+    const { frontArtworkSvg, backArtworkSvg, ...settings } = sanitiseLaminate(laminateInput, 1000, 1000)
+    laminate = { ...settings }
+    if (frontArtworkSvg) {
+      laminate.frontArtworkFile = 'laminate/front.svg'
+      zip.file(laminate.frontArtworkFile, frontArtworkSvg)
+    }
+    if (backArtworkSvg) {
+      laminate.backArtworkFile = 'laminate/back.svg'
+      zip.file(laminate.backArtworkFile, backArtworkSvg)
+    }
+  }
+
+  // The package carries its film once, separately from the insert artwork.
+  zip.file('front.svg', laminate ? writeLaminateMetadata(input.front.template.rawSvg, null) : input.front.template.rawSvg)
   if (input.back) zip.file('back.svg', input.back.template.rawSvg)
 
   // Variants after the first are written under variants/<id>/.
@@ -251,6 +276,7 @@ export async function createTemplatePackage(input: CreatePackageInput): Promise<
     editor = {...input.editor, front: 'editor/front.json', back: input.editor.back ? 'editor/back.json' : undefined}
   }
   const manifest: TemplatePackageManifest = {
+    ...(laminate ? { laminate } : {}),
     editor,
     format: PACKAGE_FORMAT,
     version: PACKAGE_VERSION,
@@ -286,6 +312,7 @@ export type LoadedPackageVariant = {
 }
 
 export type LoadedPackage = {
+  laminate?: LaminateConfig
   editor?: PackagedEditor
   manifest: TemplatePackageManifest
   front: LoadedPackageSide
@@ -350,6 +377,25 @@ export async function readTemplatePackage(file: Blob): Promise<LoadedPackage> {
   const front = await readSide(manifest.sides.front)
   if (!front) throw new Error('The package does not contain a front design.')
 
+  let laminate: LaminateConfig | undefined
+  if (manifest.laminate) {
+    const settings = manifest.laminate
+    const readFilm = async (path: string | undefined): Promise<string | undefined> => {
+      if (!path) return undefined
+      if (typeof path !== 'string' || path.startsWith('/') || path.split('/').includes('..')) throw new Error('Invalid laminate artwork path.')
+      const entry = zip.file(path)
+      if (!entry) throw new Error(`The package is missing ${path}.`)
+      return entry.async('string')
+    }
+    laminate = sanitiseLaminate({
+      ...settings,
+      frontArtworkSvg: await readFilm(settings.frontArtworkFile),
+      backArtworkSvg: await readFilm(settings.backArtworkFile),
+    }, 1000, 1000)
+    // Storage adapters already preserve the SVG: no schema migration is needed.
+    front.svg = writeLaminateMetadata(front.svg, laminate)
+  }
+
   const fonts: LoadedPackage['fonts'] = []
   for (const font of manifest.fonts ?? []) {
     const entry = zip.file(font.file)
@@ -375,6 +421,11 @@ export async function readTemplatePackage(file: Blob): Promise<LoadedPackage> {
       return json
     }
     editor = {...meta, front: await readScene(meta.front), back: meta.back ? await readScene(meta.back) : undefined}
+    if (laminate) {
+      const document = readEditorDocument(editor.front)
+      document.cardEditor = { ...document.cardEditor, version: 1, laminate }
+      editor.front = JSON.stringify(document)
+    }
   }
   let variants: LoadedPackageVariant[] | undefined
   if (Array.isArray(manifest.variants) && manifest.variants.length > 1) {
@@ -394,7 +445,7 @@ export async function readTemplatePackage(file: Blob): Promise<LoadedPackage> {
     if (variants.length < 2) variants = undefined
   }
 
-  return { manifest, front, back: await readSide(manifest.sides.back), variants, fonts, editor }
+  return { manifest, front, back: await readSide(manifest.sides.back), variants, fonts, editor, laminate }
 }
 
 /** A file name for a package. */

@@ -1,4 +1,5 @@
 /** Portable, versioned editor state. SVG remains a derived print representation. */
+import { sanitiseLaminate, type LaminateConfig } from './laminate'
 export const EDITOR_DOCUMENT_VERSION = 1
 export const MAX_EDITOR_BYTES = 25 * 1024 * 1024
 export type ReferenceImage = {
@@ -11,7 +12,7 @@ export type ReferenceImage = {
   height: number
   angle: number
 }
-export type EditorMetadata = { version: 1; reference?: ReferenceImage }
+export type EditorMetadata = { version: 1; reference?: ReferenceImage; laminate?: LaminateConfig }
 export type EditorDocument = Record<string, unknown> & {
   objects: Record<string, unknown>[]
   cardEditor?: EditorMetadata
@@ -55,6 +56,7 @@ export function readEditorDocument(json: string): EditorDocument {
     throw new Error('This editable design uses an unsupported document version.')
   }
   const reference = result.cardEditor?.reference
+  if (result.cardEditor?.laminate) result.cardEditor.laminate = sanitiseLaminate(result.cardEditor.laminate, 1000, 1000)
   if (reference) {
     if (!isEmbeddedRaster(reference.src) || ![reference.x, reference.y, reference.width, reference.height, reference.angle, reference.opacity].every(Number.isFinite) || reference.width <= 0 || reference.height <= 0) {
       throw new Error('The reference image has invalid geometry or image data.')

@@ -1539,3 +1539,29 @@ textarea.form-input {
   justify-content: center;
   flex-shrink: 0;
 }
+/* Laminated-card preview; sized by its dialog, with host-safe class names. */
+.laminate-dialog { display: flex; flex-direction: column; width: min(1120px, calc(100vw - 32px)); max-width: 1120px; max-height: 92vh; overflow: hidden; }
+.laminate-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 24px; min-height: 0; overflow: auto; }
+.laminate-footer { justify-content: flex-end; flex-shrink: 0; border-top: 1px solid var(--border-color, #ddd); padding-top: 12px; }
+.laminate-view { min-width: 0; position: relative; }
+.laminate-stage { height: 440px; min-height: 250px; border: 1px solid var(--border-color, #d5d9dc); border-radius: 12px; background: radial-gradient(ellipse at 50% 30%, #596661, #28312f); overflow: hidden; }
+.laminate-stage-message { position: absolute; top: 190px; left: 0; right: 0; text-align: center; color: #f4f5ef; }
+.laminate-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.laminate-toolbar button { border: 1px solid var(--border-color, #ccc); border-radius: 6px; padding: 7px 11px; font-size: 12px; background: var(--bg-surface, white); color: var(--text-primary, #222); cursor: pointer; }
+.laminate-toolbar button[aria-pressed='true'], .laminate-toolbar .laminate-primary { color: white; background: #385a54; border-color: #385a54; }
+.laminate-note { color: var(--text-muted, #616971); font-size: 12px; line-height: 1.5; margin: 10px 0; }
+.laminate-controls { display: flex; flex-direction: column; gap: 12px; max-height: 65vh; overflow: auto; padding-right: 6px; }
+.laminate-controls fieldset { border: 1px solid var(--border-color, #ccc); border-radius: 8px; padding: 10px 14px; }
+.laminate-controls legend { font-size: 13px; font-weight: 650; padding: 0 5px; }
+.laminate-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 9px 0; font-size: 12px; }
+.laminate-field input[type='number'] { width: 85px; padding: 5px; border: 1px solid var(--border-color, #ccc); border-radius: 5px; background: var(--bg-surface, white); }
+.laminate-field input[type='file'] { width: 160px; min-width: 0; font-size: 11px; }
+.laminate-field input[type='color'] { width: 48px; height: 26px; border: 0; background: transparent; }
+.laminate-field input[type='range'] { width: 130px; }
+.laminate-artwork + .laminate-artwork { margin-top: 16px; }
+.laminate-error { color: #a52b2b; padding: 10px; border: 1px solid #d89898; font-size: 13px; border-radius: 6px; }
+@media (max-width: 760px) {
+  .laminate-layout { grid-template-columns: 1fr; }
+  .laminate-stage { height: 320px; }
+  .laminate-controls { max-height: none; padding-right: 0; }
+}
